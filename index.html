@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CordaVibe - Simulador Interativo de Corda Vibrante</title>
+    
+    <!-- Favicon elegante usando um emoji de guitarra/música -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🎸</text></svg>">
+
+    <!-- Tailwind CSS para um design moderno, rápido e responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Ícones modernos (Lucide Icons) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Efeito de brilho personalizado para a corda vibrante */
+        .glow-cyan {
+            filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.8));
+        }
+        .glow-amber {
+            filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.8));
+        }
+        /* Transição suave para interação dos botões */
+        .btn-transition {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between font-sans">
+
+    <!-- Cabeçalho Principal (Header) -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur py-4 px-6 sticky top-0 z-10">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-600 p-2.5 rounded-xl shadow-lg shadow-indigo-500/30">
+                    <i data-lucide="music" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r from-cyan-400 to-indigo-400 bg-clip-text text-transparent">
+                        CordaVibe
+                    </h1>
+                    <p class="text-xs text-slate-400">Simulador de Física Acústica e Música</p>
+                </div>
+            </div>
+            <!-- Indicador rápido de estado do som -->
+            <div class="flex items-center gap-2 bg-slate-800/80 px-3 py-1.5 rounded-full text-xs">
+                <span id="sound-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+                <span id="sound-status-text" class="text-slate-300">Som Pronto (Clique na corda para tocar)</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Área Principal de Conteúdo -->
+    <main class="max-w-6xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 flex-grow">
+        
+        <!-- COLUNA ESQUERDA (8 colunas no desktop): Área de Visualização e Teclado -->
+        <section class="lg:col-span-8 flex flex-col gap-6">
+            
+            <!-- Ecrã da Corda (Visualização Física) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl relative overflow-hidden flex flex-col justify-between h-[340px] md:h-[400px]">
+                
+                <!-- Info superior sobre a onda -->
+                <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                    <div class="flex items-center gap-1.5 bg-slate-950/60 px-2.5 py-1.5 rounded-lg border border-slate-800/50">
+                        <span class="font-semibold text-cyan-400">Frequência:</span>
+                        <span id="display-frequency" class="font-mono text-slate-200">261.6 Hz (Dó)</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-slate-950/60 px-2.5 py-1.5 rounded-lg border border-slate-800/50">
+                        <span class="font-semibold text-indigo-400">Velocidade Visual:</span>
+                        <span id="display-visual-speed" class="font-mono text-slate-200">6.0 Hz (Câmara Lenta)</span>
+                    </div>
+                </div>
+
+                <!-- Canvas de Desenho da Corda -->
+                <div class="relative w-full flex-grow flex items-center justify-center cursor-ns-resize" id="canvas-container">
+                    <!-- Instrução flutuante para interação -->
+                    <div class="absolute inset-0 flex items-center justify-center pointer-events-none select-none opacity-40 hover:opacity-20 transition-opacity">
+                        <p class="text-xs md:text-sm text-slate-500 uppercase tracking-widest text-center">
+                            <i data-lucide="hand-metal" class="inline w-4 h-4 mr-1"></i> Deslize ou clique aqui para dedilhar a corda
+                        </p>
+                    </div>
+                    
+                    <canvas id="string-canvas" class="w-full h-full block rounded-xl"></canvas>
+
+                    <!-- Cavaletes virtuais (pontas fixas da corda nas extremidades) -->
+                    <div class="absolute left-0 w-3 h-12 bg-gradient-to-r from-slate-600 to-slate-800 rounded-full shadow border-r border-slate-500"></div>
+                    <div class="absolute right-0 w-3 h-12 bg-gradient-to-l from-slate-600 to-slate-800 rounded-full shadow border-l border-slate-500"></div>
+                </div>
+
+                <!-- Rodapé da simulação: Controlos de Câmara Lenta e Gatilho -->
+                <div class="flex flex-wrap items-center justify-between gap-3 mt-4 pt-4 border-t border-slate-800/50">
+                    <button id="pluck-button" class="btn-transition bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-600 hover:to-cyan-600 text-white font-semibold text-sm px-6 py-3 rounded-2xl shadow-lg shadow-indigo-500/20 active:scale-95 flex items-center gap-2">
+                        <i data-lucide="play" class="w-4 h-4 fill-white"></i> Dedilhar Corda (Espaço)
+                    </button>
+
+                    <div class="flex items-center gap-4 bg-slate-950/80 px-4 py-2 rounded-2xl border border-slate-800">
+                        <span class="text-xs text-slate-400 flex items-center gap-1">
+                            <i data-lucide="gauge" class="w-3.5 h-3.5 text-cyan-400"></i> Modo Visual:
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <button id="speed-slow" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-600 text-white shadow-sm">
+                                Câmara Lenta
+                            </button>
+                            <button id="speed-real" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200">
+                                Realista
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Painel de Notas Rápidas (Teclado Pedagógico) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                        <i data-lucide="music-4" class="w-4 h-4 text-emerald-400"></i> Notas Musicais de Atalho
+                    </h3>
+                    <span class="text-xs text-slate-400">Oitava Central</span>
+                </div>
+                <!-- Teclas virtuais coloridas com as frequências exatas -->
+                <div class="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                    <button data-freq="261.63" data-note="Dó" class="note-btn btn-transition bg-slate-800 hover:bg-indigo-600/40 border-b-4 border-indigo-600 hover:border-indigo-400 p-3 rounded-2xl flex flex-col items-center justify-center gap-1 active:scale-95">
+                        <span class="font-bold text-base text-white">Dó</span>
+                        <span class="text-[10px] text-slate-400 font-mono">261.6Hz</span>
+                    </button>
+                    <button data-freq="293.66" data-note="Ré" class="note-btn btn-transition bg-slate-800 hover:bg-indigo-600/40 border-b-4 border-indigo-600 hover:border-indigo-400 p-3 rounded-2xl flex flex-col items-center justify-center gap-1 active:scale-95">
+                        <span class="font-bold text-base text-white">Ré</span>
+                        <span class="text-[10px] text-slate-400 font-mono">293.7Hz</span>
+                    </button>
+                    <button data-freq="329.63" data-note="Mi" class="note-btn btn-transition bg-slate-800 hover:bg-indigo-600/40 border-b-4 border-indigo-600 hover:border-indigo-400 p-3 rounded-2xl flex flex-col items-center justify-center gap-1 active:scale-95">
+                        <span class="font-bold text-base text-white">Mi</span>
+                        <span class="text-[10px] text-slate-400 font-mono">329.6Hz</span>
+                    </button>
+                    <button data-freq="349.23" data-note="Fá" class="note-btn btn-transition bg-slate-800 hover:bg-indigo-600/40 border-b-4 border-indigo-600 hover:border-indigo-400 p-3 rounded-2xl flex flex-col items-center justify-center gap-1 active:scale-95">
+                        <span class="font-bold text-base text-white">Fá</span>
+                        <span class="text-[10px] text-slate-400 font-mono">349.2Hz</span>
+                    </button>
+                    <button data-freq="392.00" data-note="Sol" class="note-btn btn-transition bg-slate-800 hover:bg-indigo-600/40 border-b-4 border-indigo-600 hover:border-indigo-400 p-3 rounded-2xl flex flex-col items-center justify-center gap-1 active:scale-95">
+                        <span class="font-bold text-base text-white">Sol</span>
+                        <span class="text-[10px] text-slate-400 font-mono">392.0Hz</span>
+                    </button>
+                    <button data-freq="440.00" data-note="Lá" class="note-btn btn-transition bg-slate-800 hover:bg-indigo-600/40 border-b-4 border-indigo-600 hover:border-indigo-400 p-3 rounded-2xl flex flex-col items-center justify-center gap-1 active:scale-95">
+                        <span class="font-bold text-base text-white">Lá</span>
+                        <span class="text-[10px] text-slate-400 font-mono">440.0Hz</span>
+                    </button>
+                    <button data-freq="493.88" data-note="Si" class="note-btn btn-transition bg-slate-800 hover:bg-indigo-600/40 border-b-4 border-indigo-600 hover:border-indigo-400 p-3 rounded-2xl flex flex-col items-center justify-center gap-1 active:scale-95">
+                        <span class="font-bold text-base text-white">Si</span>
+                        <span class="text-[10px] text-slate-400 font-mono">493.9Hz</span>
+                    </button>
+                    <button data-freq="523.25" data-note="Dó+" class="note-btn btn-transition bg-slate-800 hover:bg-indigo-600/40 border-b-4 border-indigo-600 hover:border-indigo-400 p-3 rounded-2xl flex flex-col items-center justify-center gap-1 active:scale-95">
+                        <span class="font-bold text-base text-white">Dó5</span>
+                        <span class="text-[10px] text-slate-400 font-mono">523.3Hz</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- COLUNA DIREITA (4 colunas no desktop): Controlos e Teoria -->
+        <section class="lg:col-span-4 flex flex-col gap-6">
+            
+            <!-- Painel de Controlos Interativos (Fatores Físicos) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col gap-6">
+                <div>
+                    <h2 class="text-base font-bold text-slate-200 flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-4 h-4 text-cyan-400"></i> Parâmetros da Corda
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-1">Altere as propriedades físicas da corda para ver como alteram o som.</p>
+                </div>
+
+                <!-- Slider 1: Frequência Básica -->
+                <div class="flex flex-col gap-2">
+                    <div class="flex justify-between items-center">
+                        <label for="freq-slider" class="text-xs font-semibold text-slate-300">Frequência Base (Hz)</label>
+                        <span id="freq-val" class="text-xs font-mono bg-slate-950 px-2 py-0.5 rounded border border-slate-800 text-cyan-400">261.63 Hz</span>
+                    </div>
+                    <input type="range" id="freq-slider" min="110" max="660" step="1" value="261.63" 
+                           class="w-full h-2 bg-slate-950 rounded-lg appearance-none cursor-pointer accent-cyan-400 focus:outline-none">
+                    <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+                        <span>110 Hz (Grave)</span>
+                        <span>660 Hz (Agudo)</span>
+                    </div>
+                </div>
+
+                <!-- Slider 2: Volume do Som -->
+                <div class="flex flex-col gap-2">
+                    <div class="flex justify-between items-center">
+                        <label for="vol-slider" class="text-xs font-semibold text-slate-300">Volume do Som</label>
+                        <span id="vol-val" class="text-xs font-mono bg-slate-950 px-2 py-0.5 rounded border border-slate-800 text-amber-500">70%</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="volume-x" class="w-4 h-4 text-slate-500"></i>
+                        <input type="range" id="vol-slider" min="0" max="1" step="0.05" value="0.7" 
+                               class="w-full h-2 bg-slate-950 rounded-lg appearance-none cursor-pointer accent-amber-500 focus:outline-none">
+                        <i data-lucide="volume-2" class="w-4 h-4 text-amber-500"></i>
+                    </div>
+                </div>
+
+                <hr class="border-slate-800">
+
+                <!-- Propriedades Físicas Avançadas (Visual/Sonoridade) -->
+                <div>
+                    <h3 class="text-xs font-bold text-indigo-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                        <i data-lucide="atom" class="w-3.5 h-3.5"></i> Harmónicos e Física (Acústica)
+                    </h3>
+                    
+                    <!-- Seleção de Modo Harmónico (Modo de Vibração) -->
+                    <div class="flex flex-col gap-2">
+                        <label class="text-xs text-slate-300 font-semibold">Modo de Vibração (Harmónico):</label>
+                        <div class="grid grid-cols-3 gap-1">
+                            <button data-harmonic="1" class="harmonic-btn px-2 py-1.5 text-xs font-bold rounded-xl border border-indigo-500/30 bg-indigo-600/20 text-indigo-200 hover:bg-indigo-600/30">1º Fundamental</button>
+                            <button data-harmonic="2" class="harmonic-btn px-2 py-1.5 text-xs font-bold rounded-xl border border-slate-800 bg-slate-950 text-slate-400 hover:bg-slate-800">2º Harmónico</button>
+                            <button data-harmonic="3" class="harmonic-btn px-2 py-1.5 text-xs font-bold rounded-xl border border-slate-800 bg-slate-950 text-slate-400 hover:bg-slate-800">3º Harmónico</button>
+                        </div>
+                    </div>
+
+                    <!-- Slider de Tensão Visual -->
+                    <div class="flex flex-col gap-2 mt-4">
+                        <div class="flex justify-between items-center">
+                            <label for="tension-slider" class="text-xs text-slate-300 font-semibold">Tensão da Corda</label>
+                            <span id="tension-val" class="text-[10px] font-mono text-emerald-400">Média</span>
+                        </div>
+                        <input type="range" id="tension-slider" min="1" max="3" step="1" value="2" 
+                               class="w-full h-2 bg-slate-950 rounded-lg appearance-none cursor-pointer accent-emerald-500 focus:outline-none">
+                        <div class="flex justify-between text-[10px] text-slate-500">
+                            <span>Solta (Grave)</span>
+                            <span>Apertada (Agudo)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Notas de Aula (Quadro Didático Explicativo) -->
+            <div class="bg-indigo-950/40 border border-indigo-900/50 rounded-3xl p-6 shadow-xl">
+                <h3 class="text-sm font-bold text-indigo-300 flex items-center gap-2 mb-3">
+                    <i data-lucide="book-open" class="w-4 h-4 text-cyan-400"></i> Notas Pedagógicas para Aula
+                </h3>
+                <ul class="text-xs text-indigo-200/90 flex flex-col gap-2.5 list-disc pl-4">
+                    <li>
+                        <strong class="text-white">Frequência e Tom:</strong> Notas mais <strong>agudas</strong> (maior frequência em Hz) fazem a corda vibrar com ciclos mais rápidos. Notas mais <strong>graves</strong> têm ondas mais longas e lentas.
+                    </li>
+                    <li>
+                        <strong class="text-white">Fórmulas Físicas:</strong> A frequência de vibração é proporcional à raiz quadrada da <strong class="text-white">Tensão</strong> e inversamente proporcional ao <strong class="text-white">Comprimento</strong> e à <strong class="text-white">Densidade</strong> da corda.
+                    </li>
+                    <li>
+                        <strong class="text-white">Harmónicos:</strong> Mude para o <em>2º ou 3º Harmónico</em> para mostrar como a corda cria nós estacionários (pontos que não se movem) a meio da vibração!
+                    </li>
+                </ul>
+            </div>
+        </section>
+    </main>
+
+    <!-- Rodapé Geral -->
+    <footer class="border-t border-slate-800/80 bg-slate-900/40 py-4 px-6 text-center text-xs text-slate-500">
+        <p>© 2026 CordaVibe. Criado para Professores e Alunos de Música & Física Acústica.</p>
+    </footer>
+
+    <!-- LÓGICA DE PROGRAMAÇÃO JAVASCRIPT -->
+    <script>
+        // Inicialização dos Ícones Lucide
+        lucide.createIcons();
+
+        // ----------------- CONFIGURAÇÕES INICIAIS E ESTADO DO APP -----------------
+        let appState = {
+            frequency: 261.63,     // Frequência base em Hz (Padrão: Dó central - C4)
+            noteName: "Dó",         // Nome da nota ativa
+            amplitude: 0,           // Amplitude inicial da corda (começa em repouso)
+            maxAmplitude: 45,       // Limite máximo de amplitude de oscilação visual
+            decayRate: 0.965,       // Velocidade de abafamento da corda (0.95 = rápido, 0.99 = lento)
+            tension: 2,             // Nível de tensão (1=Baixa, 2=Média, 3=Alta)
+            harmonic: 1,            // Modo harmónico de vibração ativo (1, 2 ou 3)
+            visualSpeedMode: 'slow',// Modo visual: 'slow' (câmara lenta confortável) ou 'real' (frequência de som real)
+            volume: 0.7,            // Volume geral do áudio
+            phase: 0                // Ângulo de fase para animação da onda
+        };
+
+        // ----------------- SINTETIZADOR DE ÁUDIO (Web Audio API) -----------------
+        let audioCtx = null;
+        let masterGainNode = null;
+
+        // Função segura para iniciar ou ativar o contexto de áudio do navegador
+        function initAudio() {
+            if (!audioCtx) {
+                // Instancia o gerador de som nativo do navegador
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // Configura o controlo de volume global (Gain Node)
+                masterGainNode = audioCtx.createGain();
+                masterGainNode.gain.setValueAtTime(appState.volume, audioCtx.currentTime);
+                masterGainNode.connect(audioCtx.destination);
+
+                // Atualiza o estado visual do painel de som
+                const dot = document.getElementById('sound-status-dot');
+                const text = document.getElementById('sound-status-text');
+                dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
+                text.innerText = "Áudio Ativo (Som ligado)";
+            }
+            // Garante que o áudio não fica bloqueado por politicas de navegação
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Função responsável por gerar o som de uma corda ao ser dedilhada/tocada
+        function playPluckedSound(frequency) {
+            initAudio(); // Garante o áudio ativo
+            if (!audioCtx) return;
+
+            // Criar um Oscilador de Som
+            const osc = audioCtx.createOscillator();
+            
+            // Criar um envelope de ganho individual para o decaimento natural do som (som de corda pinçada)
+            const gainNode = audioCtx.createGain();
+            
+            // Usamos onda dente-de-serra (sawtooth) ou triangular suaveizada para simular uma corda física (rica em harmónicos)
+            osc.type = 'triangle'; 
+            osc.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+
+            // Adiciona um segundo oscilador mais fraco com o dobro da frequência (2º harmónico) para dar brilho de corda real!
+            const overtoneOsc = audioCtx.createOscillator();
+            const overtoneGain = audioCtx.createGain();
+            overtoneOsc.type = 'sine';
+            overtoneOsc.frequency.setValueAtTime(frequency * appState.harmonic, audioCtx.currentTime);
+
+            // Configura o Envelope de Volume do som principal:
+            // Sobe muito rápido e desce gradualmente até zero
+            const now = audioCtx.currentTime;
+            gainNode.gain.setValueAtTime(0, now);
+            gainNode.gain.linearRampToValueAtTime(appState.volume, now + 0.01); // Pico imediato
+            gainNode.gain.exponentialRampToValueAtTime(0.001, now + 1.8); // Desvanece gradualmente em 1.8 segundos
+
+            // Volume do harmónico secundário é mais discreto
+            overtoneGain.gain.setValueAtTime(0, now);
+            overtoneGain.gain.linearRampToValueAtTime(appState.volume * 0.4, now + 0.015);
+            overtoneGain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+
+            // Liga os osciladores ao sistema e inicia a reprodução
+            osc.connect(gainNode);
+            gainNode.connect(masterGainNode);
+
+            overtoneOsc.connect(overtoneGain);
+            overtoneGain.connect(masterGainNode);
+
+            osc.start(now);
+            overtoneOsc.start(now);
+
+            // Desliga e remove os sintetizadores da memória após o som acabar para não sobrecarregar
+            osc.stop(now + 2);
+            overtoneOsc.stop(now + 2);
+
+            // Força a vibração visual ao máximo com base na força física
+            appState.amplitude = appState.maxAmplitude;
+        }
+
+        // ----------------- CONFIGURAÇÃO DO CANVAS E RENDERIZAÇÃO DA CORDA -----------------
+        const canvas = document.getElementById('string-canvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+
+        // Função para redimensionar o canvas adaptativamente ao tamanho disponível do ecrã
+        function resizeCanvas() {
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas(); // Executa o primeiro ajuste
+
+        // ----------------- CICLO PRINCIPAL DA ANIMAÇÃO (Animation Loop) -----------------
+        function animate() {
+            // Limpa o canvas com um fundo transparente a cada ciclo de renderização
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const width = canvas.width;
+            const height = canvas.height;
+            const midY = height / 2;
+
+            // Determina a velocidade de oscilação visual
+            // Como 440 oscilações por segundo (Hz) é impercetível no ecrã, o modo "slow" escala para algo bonito e compreensível.
+            let oscSpeed = 0.03;
+            if (appState.visualSpeedMode === 'real') {
+                // Escala real de Hz ajustada ao tempo da máquina
+                oscSpeed = (appState.frequency * 0.002);
+            } else {
+                // Câmara lenta: a frequência da nota altera levemente a velocidade percebida (Notas altas vibram mais rápido!)
+                oscSpeed = (appState.frequency * 0.0003) * appState.tension;
+            }
+
+            // Atualiza o ângulo de fase para gerar o movimento contínuo de onda
+            appState.phase += oscSpeed;
+
+            // Amortece e acalma gradualmente a vibração se não estiver continuamente ativa (fricção física)
+            appState.amplitude *= appState.decayRate;
+            if (appState.amplitude < 0.05) {
+                appState.amplitude = 0; // Para completamente se for impercetível
+            }
+
+            // Desenha sombras decorativas da corda em repouso
+            ctx.beginPath();
+            ctx.moveTo(0, midY);
+            ctx.lineTo(width, midY);
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // DESENHA A CORDA ATIVA E VIBRANTE (Uso de matemática trigonométrica para simular as harmónicas da onda física)
+            ctx.beginPath();
+            ctx.moveTo(0, midY);
+
+            // Desenha a corda ponto por ponto ao longo da largura (Resolução de píxeis)
+            for (let x = 0; x <= width; x += 2) {
+                // Normaliza a posição x para o intervalo de 0 a 1
+                const normalizedX = x / width; 
+                
+                // Equação fundamental de corda oscilante: Ondas estacionárias
+                // y = Amplitude_Atual * Seno( n * Pi * x ) * Cosseno( Fase )
+                const waveShape = Math.sin(appState.harmonic * Math.PI * normalizedX);
+                const oscillation = Math.cos(appState.phase);
+                
+                const y = midY + (appState.amplitude * waveShape * oscillation);
+                ctx.lineTo(x, y);
+            }
+
+            // Configuração estética da corda principal (Cores e grossura)
+            // Cordas mais tensionadas ficam verdes brilhantes, cordas em vibração normal ficam ciano.
+            let strokeColor = 'rgba(34, 211, 238, 1)'; // Cyan-400 padrao
+            if (appState.amplitude > 5) {
+                canvas.className = "w-full h-full block rounded-xl glow-cyan";
+            } else {
+                canvas.className = "w-full h-full block rounded-xl";
+            }
+
+            ctx.strokeStyle = strokeColor;
+            
+            // A grossura da corda depende do nível de tensão visualmente
+            ctx.lineWidth = 4 - (appState.tension * 0.5); 
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+
+            // Desenhar os nós estacionários (Pontos que não se movem no 2º e 3º Harmónico)
+            if (appState.harmonic > 1 && appState.amplitude > 2) {
+                ctx.fillStyle = '#f43f5e'; // Cor rosa para destacar o nó
+                for (let i = 1; i < appState.harmonic; i++) {
+                    const nodeX = (width / appState.harmonic) * i;
+                    ctx.beginPath();
+                    ctx.
